@@ -12,8 +12,9 @@
   // listed: wanted before the title. later: wanted in play. taken: handed to the engine. skipped: left out. own: built the engine's way.
   const count = { listed: 0, later: 0, taken: 0, skipped: 0, own: 0 };
   // The game asks how many are left to build before the title, and says when it has drawn everything once. built() is the share that is there,
-  // for the page's line. missed: how the sources begin that weren't in the list.
-  const state = window.programs = { count, missed: [], warm: 0, left: () => 0, built: () => 0, rest: () => 0, done() { state.warm ||= performance.now(); } };
+  // for the page's line. rest() is how many are left after the title, and rest(1) how many of those the first round needs. missed: how the sources
+  // begin that weren't in the list.
+  const state = window.programs = { count, missed: [], warm: 0, left: () => 0, built: () => 0, rest: () => 0, hurry() {}, done() { state.warm ||= performance.now(); } };
   const list = fetch("index.programs.json").then((r) => r.text());
   // A number made from a text, to know it by.
   const { imul } = Math, sum = (t) => { let a = 5381, b = 52711; for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = imul(a, 33) ^ c; b = imul(b, 31) ^ c; } return (a >>> 0) * 1048576 + (b & 1048575); };
@@ -59,7 +60,7 @@
     const key = (vertex, fragment, varyings) => `${vertex} ${fragment} ${varyings ? JSON.stringify(varyings) : ""}`;
     const waiting = new Map(), queue = [], later = []; let building = [], ahead = [];
     for (const [vertex, fragment, when, varyings] of programs) {
-      const one = { vertex, fragment, varyings, made: null }, k = key(vertex, fragment, varyings);
+      const one = { vertex, fragment, varyings, when, made: null }, k = key(vertex, fragment, varyings);
       (waiting.get(k) ?? waiting.set(k, []).get(k)).push(one); (when ? later : queue).push(one);
     }
     count.listed = queue.length; count.later = later.length;
@@ -109,13 +110,13 @@
 
     // How many are still being built before the title. 0 in a browser that can't tell.
     state.left = () => { building = finished ? building.filter((p) => !ready(p)) : []; return finished ? queue.length + building.length : 0; };
-    state.rest = () => later.length + ahead.length; // And after it.
+    state.rest = (upto = 2) => (finished ? [...ahead, ...later].filter((o) => o.when <= upto).length : 0); // And after it.
     state.built = () => (count.listed ? (finished ? count.listed - state.left() : Math.min(count.taken, count.listed)) / count.listed : 1);
 
     // From the title on, the rest is built: what only play shows, in the order it's needed there. Half of the processors get to do that, and the
-    // other half goes on with the game. Any earlier, and the title would come seconds later.
-    const most = Math.max(1, navigator.hardwareConcurrency >> 1);
-    const rest = () => { ahead = ahead.filter((p) => !ready(p)); while (later[0]?.made) later.shift(); if (later.length && ahead.length < most) ahead.push(make(later.shift())); if (later.length || ahead.length) setTimeout(rest, 10); };
-    state.done = () => { if (!state.warm && finished) rest(); state.warm ||= performance.now(); };
+    // other half goes on with the game. Any earlier, and the title would come seconds later. When the game has to wait for them after all, they get everything.
+    const half = Math.max(1, navigator.hardwareConcurrency >> 1); let most = half; state.hurry = (now) => { most = now ? Infinity : half; };
+    const rest = () => { ahead = ahead.filter((o) => !ready(o.made)); while (later[0]?.made) later.shift(); if (later.length && ahead.length < most) { const o = later.shift(); make(o); ahead.push(o); } if (later.length || ahead.length) setTimeout(rest, 10); };
+    state.done = () => { if (state.warm) return; state.warm = performance.now(); if (finished) rest(); };
   }
 })();

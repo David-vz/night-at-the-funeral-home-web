@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <!-- The page a web build opens with: a candle and a line that shows how far loading is. It lies over the game until the title has been drawn,
-so there is no second loading screen. The game says how far it is: NightApp._far(). Nothing here is a file to download. What moves is
-moved with transform and opacity only, because a browser goes on doing that while the engine has the page blocked. -->
+so there is no second loading screen. The game says how far it is: NightApp._far(). It comes back when somebody begins to play before the
+browser is ready for it. Nothing here is a file to download. What moves is moved with transform and opacity only, because a browser goes on
+doing that while the engine has the page blocked. -->
 <html lang="en">
 	<head>
 		<meta charset="utf-8">
@@ -17,11 +18,48 @@ moved with transform and opacity only, because a browser goes on doing that whil
 		<meta property="og:image:height" content="630">
 		<meta name="twitter:card" content="summary_large_image">
 		<script>
+// What tools/web_pack.mjs knows of a finished build: the engine file packed smaller than web servers do it, and a mark for each file, made from what is
+// in it. The marks go behind the names, so a browser never puts an old file it still has together with a new page.
+const BUILD = {"engine":"index.ff9a6dd1.wasm.br","packed":6674631,"size":32012415,"sum":"ff9a6dd128625680e56144c68144397c3ae8118f7b4af23ade85e5adee4446e0","pack":30326272,"marks":{"index.js":"c430d0e8","index.pck":"3aedccbb","index.wasm":"ff9a6dd1","index.unpack.js":"f013c7d6","index.programs.json":"bf6f7e09","web_programs.js":"b1c885ac"}};
+let came; // The share of the download that is in. The engine counts that itself, but not while it comes packed.
 // Both big files are asked for at once, before anything holds the page up. When the engine asks for them, it gets these answers.
 if (window.WebGL2RenderingContext) {
-	const ask = window.fetch, early = new Map(["wasm", "pck"].map((end) => "index.js".replace(/js$/, end)).map((file) => [file, ask(file)]));
+	const ask = window.fetch, [wasm, pck, helper] = ["wasm", "pck", "unpack.js"].map((end) => "index.js".replace(/js$/, end)), marked = (file) => (BUILD?.marks[file] ? `${file}?${BUILD.marks[file]}` : file);
+	const get = (what, how) => ask(marked(what), how), got = { engine: 0, pack: 0 }, early = new Map();
+
+	// Some browsers unpack brotli themselves. The others get index.unpack.js, which starts loading here.
+	const unpacker = () => {
+		try { const own = new DecompressionStream("brotli"); return (packed) => new Response(new Blob([packed]).stream().pipeThrough(own)).arrayBuffer(); } catch {}
+		const worker = new Worker(marked(helper)); let late;
+		const whole = new Promise((ok, no) => { worker.onmessage = (e) => ok(e.data); worker.onerror = () => no(new Error("the unpacker stopped")); late = () => no(new Error("unpacking takes too long")); });
+		whole.catch(() => {}).then(() => worker.terminate()); // It may stop before anybody waits for it.
+		return (packed) => { worker.postMessage(packed, [packed.buffer]); setTimeout(late, 30000); return whole; };
+	};
+	const engine = async () => {
+		const unpack = unpacker(), packed = new Uint8Array(BUILD.packed), answer = await ask(BUILD.engine); if (!answer.ok) throw new Error(`the server says ${answer.status}`);
+		for (const r = answer.body.getReader(); ;) { const { done, value } = await r.read(); if (done) break; packed.set(value, got.engine); got.engine += value.length; }
+		if (got.engine !== BUILD.packed) throw new Error(`${got.engine} bytes came instead of ${BUILD.packed}`);
+		const whole = await unpack(packed); if (whole.byteLength !== BUILD.size) throw new Error(`it unpacks to ${whole.byteLength} bytes instead of ${BUILD.size}`);
+		const sum = crypto.subtle && [...new Uint8Array(await crypto.subtle.digest("SHA-256", whole))].map((b) => b.toString(16).padStart(2, "0")).join(""); // Only a safe address has that.
+		if (sum && sum !== BUILD.sum) throw new Error("it isn't what was packed");
+		return new Response(whole, { headers: { "Content-Type": "application/wasm" } });
+	};
+	// Whatever goes wrong with it, the plain file does as well.
+	const plain = (why) => { console.warn("The packed engine file is no good, so the plain one is on its way:", why.message); came = null; return get(wasm); };
+
+	// A pack of another size than this page knows: the site has got a newer version since the page came. Then the page has to come again, but only once.
+	const again = () => { try { const note = "night-came-again"; if (sessionStorage.getItem(note) === BUILD.marks[pck]) return false; sessionStorage.setItem(note, BUILD.marks[pck]); } catch { return false; } location.reload(); return true; };
+	const pack = async () => {
+		const answer = await get(pck); if (!BUILD || !answer.ok) return answer;
+		const r = answer.body.getReader(); return new Response(new ReadableStream({ async pull(out) {
+			const { done, value } = await r.read(); if (!done) { got.pack += value.length; return out.enqueue(value); }
+			if (got.pack !== BUILD.pack && again()) return new Promise(() => {}); // Nothing starts any more.
+			out.close(); } }), { headers: answer.headers });
+	};
+	if (BUILD) came = () => (got.engine + got.pack) / (BUILD.packed + BUILD.pack);
+	early.set(wasm, BUILD ? engine().catch(plain) : get(wasm)).set(pck, pack());
 	for (const answer of early.values()) answer.catch(() => {}); // The engine asks again by itself.
-	window.fetch = (what, how) => { const answer = early.get(what); early.delete(what); return answer ?? ask(what, how); };
+	window.fetch = (what, how) => { const answer = early.get(what); early.delete(what); return answer ?? get(what, how); };
 }
 		</script>
 		<style>
@@ -33,7 +71,10 @@ body { background: #000; color: #e9e0cb; overflow: hidden; touch-action: none; }
 #loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #000; pointer-events: none;
 	font-family: "Open Sans", "Noto Sans", "Segoe UI", system-ui, sans-serif; opacity: 1; transition: opacity 0.8s ease-in; }
 #loading.over { opacity: 0; }
+#loading.again > * { animation: come 0.7s 0.15s ease-out backwards; }
+@keyframes come { from { opacity: 0; } }
 #loading h1 { margin: 26px 20px 0; font-size: clamp(17px, 2.4vmin + 6px, 25px); font-weight: 600; letter-spacing: 0.01em; text-align: center; opacity: 0.86; }
+#loading p { margin: 10px 28px 0; font-size: clamp(14px, 1.7vmin + 5px, 19px); line-height: 1.4; text-align: center; opacity: 0.55; }
 
 #candle { position: relative; width: 20px; height: 112px; }
 #wax { position: absolute; left: 0; bottom: 0; width: 20px; height: 58px; border-radius: 3px 3px 0 0; background: linear-gradient(#f3d9a4, #b98a52 16%, #5b3f25 48%, #22170e 82%, #120c07); }
@@ -57,6 +98,7 @@ body { background: #000; color: #e9e0cb; overflow: hidden; touch-action: none; }
 #notice { display: none; box-sizing: border-box; max-width: min(640px, 92vw); margin: 22px 0 0; padding: 14px 20px; border: 1px solid #5a4b33; border-radius: 3px; background: #14110d;
 	font-size: 16px; line-height: 1.45; text-align: center; white-space: pre-line; pointer-events: auto; user-select: text; }
 .failed #sway, .failed #glow, .failed #line { visibility: hidden; }
+.failed p { display: none; }
 .failed #notice { display: block; }
 
 @media (prefers-reduced-motion: reduce) { #glow, #sway, #lick, #heart { animation: none; } #far { transition: none !important; } #loading { transition-duration: 0.2s; } }
@@ -110,6 +152,7 @@ body { background: #000; color: #e9e0cb; overflow: hidden; touch-action: none; }
 			</div>
 			<div id="line"><div id="far"></div></div>
 			<h1></h1>
+			<p>Use headphones. You&#x27;ll hear him before you see him.</p>
 			<div id="notice" role="alert"></div>
 		</div>
 
@@ -132,11 +175,16 @@ const loading = window.loading = (() => {
 			if (secs > 0.3 && !still) go(all(next), `${Math.min(40, 2.2 * secs).toFixed(2)}s cubic-bezier(0.22, 0.61, 0.36, 1)`); else go(all(done), "0.3s linear");
 		},
 		// Bytes, as they come in. When they are all there, the engine starts.
-		download(have, size) { if (!(size > 0)) return; got = Math.min(1, have / size); if (got < 1) return go(all(0), "0.3s linear"); if (!began) { began = performance.now(); me.at(0, ENGINE); } },
+		download(have, size) { if (!(size > 0)) return; got = Math.min(1, have / size); if (got < 1) { got = came?.() ?? got; return go(all(0), "0.3s linear"); } if (!began) { began = performance.now(); me.at(0, ENGINE); } },
 		done() { go(1, "0.25s linear"); over = true; page.classList.add("over"); setTimeout(() => page.remove(), 1000); },
 		failed(why) {
 			if (over) return; over = true; console.error(why);
 			document.getElementById("notice").textContent = why instanceof Error ? why.message : typeof why === "string" ? why : "An unknown error occurred."; page.classList.add("failed");
+		},
+		// Over the game once more, until done() is called again. far() is the share that's there. Meanwhile the engine leaves the page alone, so it can look by itself.
+		again(far) {
+			over = false; shown = 0; page.className = "again"; line.style.transition = "none"; line.style.transform = "scaleX(0)"; document.body.append(page); line.getBoundingClientRect();
+			const look = () => { if (over) return; if (!page.isConnected) document.body.append(page); go(far(), "0.3s linear"); setTimeout(look, 100); }; look();
 		},
 	};
 	// The engine can also stop later, while the game loads. Then nobody would hear of it.
@@ -145,10 +193,10 @@ const loading = window.loading = (() => {
 	return me;
 })();
 		</script>
-		<script src="web_programs.js"></script>
-		<script src="index.js"></script>
+		<script src="web_programs.js?b1c885ac"></script>
+		<script src="index.js?c430d0e8"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":39810168,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":30326272,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const missing = Engine.getMissingFeatures({ threads: false });
 if (missing.length) loading.failed("Error\nThe following features required to run Godot projects on the Web are missing:\n" + missing.join("\n"));
 else new Engine(GODOT_CONFIG).startGame({ onProgress: loading.download }).catch(loading.failed);
