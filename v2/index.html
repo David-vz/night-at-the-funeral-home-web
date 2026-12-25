@@ -7,6 +7,15 @@ moved with transform and opacity only, because a browser goes on doing that whil
 		<meta charset="utf-8">
 		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
 		<title>Night at the Funeral Home V2</title>
+		<meta name="description" content="You&#x27;re on nights. Something here wants to play hide and seek.">
+		<meta property="og:type" content="website">
+		<meta property="og:url" content="https://david-vz.github.io/night-at-the-funeral-home-web/v2/">
+		<meta property="og:title" content="Night at the Funeral Home">
+		<meta property="og:description" content="You&#x27;re on nights. Something here wants to play hide and seek.">
+		<meta property="og:image" content="https://david-vz.github.io/night-at-the-funeral-home-web/v2/share.jpg">
+		<meta property="og:image:width" content="1200">
+		<meta property="og:image:height" content="630">
+		<meta name="twitter:card" content="summary_large_image">
 		<script>
 // Both big files are asked for at once, before anything holds the page up. When the engine asks for them, it gets these answers.
 if (window.WebGL2RenderingContext) {
@@ -139,7 +148,7 @@ const loading = window.loading = (() => {
 		<script src="web_programs.js"></script>
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":36261632,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":39810168,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const missing = Engine.getMissingFeatures({ threads: false });
 if (missing.length) loading.failed("Error\nThe following features required to run Godot projects on the Web are missing:\n" + missing.join("\n"));
 else new Engine(GODOT_CONFIG).startGame({ onProgress: loading.download }).catch(loading.failed);
