@@ -1,94 +1,56 @@
 <!DOCTYPE html>
+<!-- The page a web build opens with: a candle and a line that shows how far loading is. It lies over the game until the title has been drawn,
+so there is no second loading screen. The game says how far it is: NightApp._far(). Nothing here is a file to download. What moves is
+moved with transform and opacity only, because a browser goes on doing that while the engine has the page blocked. -->
 <html lang="en">
 	<head>
 		<meta charset="utf-8">
 		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
 		<title>Night at the Funeral Home V2</title>
+		<script>
+// Both big files are asked for at once, before anything holds the page up. When the engine asks for them, it gets these answers.
+if (window.WebGL2RenderingContext) {
+	const ask = window.fetch, early = new Map(["wasm", "pck"].map((end) => "index.js".replace(/js$/, end)).map((file) => [file, ask(file)]));
+	for (const answer of early.values()) answer.catch(() => {}); // The engine asks again by itself.
+	window.fetch = (what, how) => { const answer = early.get(what); early.delete(what); return answer ?? ask(what, how); };
+}
+		</script>
 		<style>
-html, body, #canvas {
-	margin: 0;
-	padding: 0;
-	border: 0;
-}
+html, body, #canvas { margin: 0; padding: 0; border: 0; }
+body { background: #000; color: #e9e0cb; overflow: hidden; touch-action: none; }
+#canvas { display: block; }
+#canvas:focus { outline: none; }
 
-body {
-	color: white;
-	background-color: black;
-	overflow: hidden;
-	touch-action: none;
-}
+#loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #000; pointer-events: none;
+	font-family: "Open Sans", "Noto Sans", "Segoe UI", system-ui, sans-serif; opacity: 1; transition: opacity 0.8s ease-in; }
+#loading.over { opacity: 0; }
+#loading h1 { margin: 26px 20px 0; font-size: clamp(17px, 2.4vmin + 6px, 25px); font-weight: 600; letter-spacing: 0.01em; text-align: center; opacity: 0.86; }
 
-#canvas {
-	display: block;
-}
+#candle { position: relative; width: 20px; height: 112px; }
+#wax { position: absolute; left: 0; bottom: 0; width: 20px; height: 58px; border-radius: 3px 3px 0 0; background: linear-gradient(#f3d9a4, #b98a52 16%, #5b3f25 48%, #22170e 82%, #120c07); }
+#wick { position: absolute; left: 9px; bottom: 57px; width: 2px; height: 9px; background: #2a1a10; }
+#glow { position: absolute; left: -230px; top: -204px; width: 480px; height: 480px; border-radius: 50%; will-change: opacity, transform;
+	background: radial-gradient(closest-side, rgba(255, 178, 92, 0.30), rgba(240, 150, 70, 0.11) 34%, rgba(214, 122, 52, 0.035) 66%, rgba(200, 110, 40, 0)); animation: breathe 3.7s ease-in-out infinite alternate; }
+#sway, #lick, #heart { position: absolute; left: 0; top: 0; width: 20px; height: 50px; transform-origin: 50% 94%; will-change: transform, opacity; }
+#sway { animation: sway 5.3s ease-in-out infinite alternate; }
+#lick { animation: lick 1.9s ease-in-out infinite alternate; }
+#heart { animation: heart 1.3s ease-in-out infinite alternate; }
+#loading svg { display: block; width: 20px; height: 50px; overflow: visible; }
+@keyframes breathe { 0% { opacity: 0.8; transform: scale(0.97); } 45% { opacity: 1; transform: scale(1.02); } 100% { opacity: 0.88; transform: scale(1); } }
+@keyframes sway { 0% { transform: rotate(-1.8deg) skewX(1.2deg); } 38% { transform: rotate(0.6deg); } 64% { transform: rotate(-0.4deg) skewX(-0.8deg); } 100% { transform: rotate(1.7deg) skewX(-1.6deg); } }
+@keyframes lick { 0% { transform: scale(1.04, 0.95); } 55% { transform: scale(0.98, 1.05); } 100% { transform: scale(0.95, 1.01); } }
+@keyframes heart { 0% { opacity: 0.86; transform: scaleY(0.94); } 100% { opacity: 1; transform: scaleY(1.05); } }
 
-#canvas:focus {
-	outline: none;
-}
+#line { position: relative; width: min(250px, 62vw); height: 2px; background: rgba(232, 178, 90, 0.17); overflow: hidden; }
+#far { height: 100%; background: #e8b25a; transform: scaleX(0); transform-origin: 0 50%; will-change: transform; }
 
-#status, #status-splash, #status-progress {
-	position: absolute;
-	left: 0;
-	right: 0;
-}
+/* When a browser can't run the game: the candle is out, and the engine says why. */
+#notice { display: none; box-sizing: border-box; max-width: min(640px, 92vw); margin: 22px 0 0; padding: 14px 20px; border: 1px solid #5a4b33; border-radius: 3px; background: #14110d;
+	font-size: 16px; line-height: 1.45; text-align: center; white-space: pre-line; pointer-events: auto; user-select: text; }
+.failed #sway, .failed #glow, .failed #line { visibility: hidden; }
+.failed #notice { display: block; }
 
-#status, #status-splash {
-	top: 0;
-	bottom: 0;
-}
-
-#status {
-	background-color: #16202b;
-	display: flex;
-	flex-direction: column;
-	justify-content: center;
-	align-items: center;
-	visibility: hidden;
-}
-
-#status-splash {
-	max-height: 100%;
-	max-width: 100%;
-	margin: auto;
-}
-
-#status-splash.show-image--false {
-	display: none;
-}
-
-#status-splash.fullsize--true {
-	height: 100%;
-	width: 100%;
-	object-fit: contain;
-}
-
-#status-splash.use-filter--false {
-	image-rendering: pixelated;
-}
-
-#status-progress, #status-notice {
-	display: none;
-}
-
-#status-progress {
-	bottom: 10%;
-	width: 50%;
-	margin: 0 auto;
-}
-
-#status-notice {
-	background-color: #5b3943;
-	border-radius: 0.5rem;
-	border: 1px solid #9b3943;
-	color: #e0e0e0;
-	font-family: 'Noto Sans', 'Droid Sans', Arial, sans-serif;
-	line-height: 1.3;
-	margin: 0 2rem;
-	overflow: hidden;
-	padding: 1rem;
-	text-align: center;
-	z-index: 1;
-}
+@media (prefers-reduced-motion: reduce) { #glow, #sway, #lick, #heart { animation: none; } #far { transition: none !important; } #loading { transition-duration: 0.2s; } }
 		</style>
 		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
 <link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
@@ -111,117 +73,76 @@ body {
 			Your browser does not support JavaScript.
 		</noscript>
 
-		<div id="status">
-			<img id="status-splash" class="show-image--false fullsize--true use-filter--true" src="index.png" alt="">
-			<progress id="status-progress"></progress>
-			<div id="status-notice"></div>
+		<div id="loading" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+			<div id="candle">
+				<div id="glow"></div>
+				<div id="wax"></div>
+				<div id="wick"></div>
+				<div id="sway">
+					<div id="lick">
+						<svg viewBox="0 0 20 50" aria-hidden="true">
+							<defs>
+								<radialGradient id="flame" gradientUnits="userSpaceOnUse" cx="10" cy="36" r="34" gradientTransform="translate(10 0) scale(0.42 1) translate(-10 0)">
+									<stop offset="0" stop-color="#fff3cf"/><stop offset="0.3" stop-color="#ffd57e"/><stop offset="0.62" stop-color="#f79a35"/><stop offset="0.9" stop-color="#d9601c" stop-opacity="0.72"/><stop offset="1" stop-color="#b8420f" stop-opacity="0.25"/>
+								</radialGradient>
+								<radialGradient id="foot" gradientUnits="userSpaceOnUse" cx="10" cy="46" r="7"><stop offset="0" stop-color="#4a6bff" stop-opacity="0.75"/><stop offset="1" stop-color="#3a55d8" stop-opacity="0"/></radialGradient>
+								<filter id="soft" x="-40%" y="-20%" width="180%" height="140%"><feGaussianBlur stdDeviation="0.55"/></filter>
+							</defs>
+							<g filter="url(#soft)">
+								<path fill="url(#flame)" d="M10.4 0 C11.2 9 17.6 18.5 18 31 C18.3 41.5 14.6 48 10 48 C5.4 48 1.7 41.5 2 31.5 C2.4 20 9 12 10.4 0 Z"/>
+								<path fill="url(#foot)" d="M10 39 C14 39 15.6 43 14 46 C13 48 11.6 48.6 10 48.6 C8.4 48.6 7 48 6 46 C4.4 43 6 39 10 39 Z"/>
+							</g>
+						</svg>
+					</div>
+					<div id="heart">
+						<svg viewBox="0 0 20 50" aria-hidden="true"><path filter="url(#soft)" fill="#fffbef" d="M10.2 19 C10.8 25 13.6 29 13.6 35.5 C13.6 40.5 12 43.4 10 43.4 C8 43.4 6.4 40.5 6.4 35.5 C6.4 29.5 9.6 25 10.2 19 Z"/></svg>
+					</div>
+				</div>
+			</div>
+			<div id="line"><div id="far"></div></div>
+			<h1></h1>
+			<div id="notice" role="alert"></div>
 		</div>
 
+		<script>
+// How far loading is. The line adds up three things that go on side by side: the download, the game's own loading and the shader programs the
+// browser builds. It only goes forward, and it's full when the title is there. at(done, next): that share of the game's own loading is done,
+// and what comes now brings it to `next`. The engine blocks the page meanwhile, so the line goes on towards there by itself, at the speed the
+// rest has gone, and slows down instead of stopping if this takes longer.
+const loading = window.loading = (() => {
+	const DOWNLOAD = 0.38, GAME = 0.42, PROGRAMS = 0.18, ENGINE = 0.35, USUAL = 9; // ENGINE: how much of the game's share the engine needs to start. USUAL: seconds for all of that share, until this machine's own speed is known.
+	const page = document.getElementById("loading"), line = document.getElementById("far");
+	page.querySelector("h1").textContent = document.title.replace(/ V\d+$/, "");
+	const still = matchMedia("(prefers-reduced-motion: reduce)").matches; // Then the line only shows what is done.
+	let shown = 0, over = false, began = 0, got = 0;
+	const go = (share, how) => { if (share <= shown || over) return; shown = share; line.style.transition = "transform " + how; line.style.transform = `scaleX(${share.toFixed(4)})`; page.setAttribute("aria-valuenow", Math.round(share * 100)); };
+	const all = (game) => DOWNLOAD * got + GAME * game + PROGRAMS * (window.programs?.built?.() ?? got);
+	const me = {
+		at(done, next = done) {
+			const spent = (performance.now() - began) / 1000, whole = done >= ENGINE ? spent / done : USUAL, secs = (next - done) * whole;
+			if (secs > 0.3 && !still) go(all(next), `${Math.min(40, 2.2 * secs).toFixed(2)}s cubic-bezier(0.22, 0.61, 0.36, 1)`); else go(all(done), "0.3s linear");
+		},
+		// Bytes, as they come in. When they are all there, the engine starts.
+		download(have, size) { if (!(size > 0)) return; got = Math.min(1, have / size); if (got < 1) return go(all(0), "0.3s linear"); if (!began) { began = performance.now(); me.at(0, ENGINE); } },
+		done() { go(1, "0.25s linear"); over = true; page.classList.add("over"); setTimeout(() => page.remove(), 1000); },
+		failed(why) {
+			if (over) return; over = true; console.error(why);
+			document.getElementById("notice").textContent = why instanceof Error ? why.message : typeof why === "string" ? why : "An unknown error occurred."; page.classList.add("failed");
+		},
+	};
+	// The engine can also stop later, while the game loads. Then nobody would hear of it.
+	addEventListener("error", (e) => { if (e.error instanceof WebAssembly.RuntimeError) me.failed(e.error); });
+	addEventListener("unhandledrejection", (e) => me.failed(e.reason));
+	return me;
+})();
+		</script>
+		<script src="web_programs.js"></script>
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":35058088,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
-const GODOT_THREADS_ENABLED = false;
-const engine = new Engine(GODOT_CONFIG);
-
-(function () {
-	const statusOverlay = document.getElementById('status');
-	const statusProgress = document.getElementById('status-progress');
-	const statusNotice = document.getElementById('status-notice');
-
-	let initializing = true;
-	let statusMode = '';
-
-	function setStatusMode(mode) {
-		if (statusMode === mode || !initializing) {
-			return;
-		}
-		if (mode === 'hidden') {
-			statusOverlay.remove();
-			initializing = false;
-			return;
-		}
-		statusOverlay.style.visibility = 'visible';
-		statusProgress.style.display = mode === 'progress' ? 'block' : 'none';
-		statusNotice.style.display = mode === 'notice' ? 'block' : 'none';
-		statusMode = mode;
-	}
-
-	function setStatusNotice(text) {
-		while (statusNotice.lastChild) {
-			statusNotice.removeChild(statusNotice.lastChild);
-		}
-		const lines = text.split('\n');
-		lines.forEach((line) => {
-			statusNotice.appendChild(document.createTextNode(line));
-			statusNotice.appendChild(document.createElement('br'));
-		});
-	}
-
-	function displayFailureNotice(err) {
-		console.error(err);
-		if (err instanceof Error) {
-			setStatusNotice(err.message);
-		} else if (typeof err === 'string') {
-			setStatusNotice(err);
-		} else {
-			setStatusNotice('An unknown error occurred.');
-		}
-		setStatusMode('notice');
-		initializing = false;
-	}
-
-	const missing = Engine.getMissingFeatures({
-		threads: GODOT_THREADS_ENABLED,
-	});
-
-	if (missing.length !== 0) {
-		if (GODOT_CONFIG['serviceWorker'] && GODOT_CONFIG['ensureCrossOriginIsolationHeaders'] && 'serviceWorker' in navigator) {
-			let serviceWorkerRegistrationPromise;
-			try {
-				serviceWorkerRegistrationPromise = navigator.serviceWorker.getRegistration();
-			} catch (err) {
-				serviceWorkerRegistrationPromise = Promise.reject(new Error('Service worker registration failed.'));
-			}
-			// There's a chance that installing the service worker would fix the issue
-			Promise.race([
-				serviceWorkerRegistrationPromise.then((registration) => {
-					if (registration != null) {
-						return Promise.reject(new Error('Service worker already exists.'));
-					}
-					return registration;
-				}).then(() => engine.installServiceWorker()),
-				// For some reason, `getRegistration()` can stall
-				new Promise((resolve) => {
-					setTimeout(() => resolve(), 2000);
-				}),
-			]).then(() => {
-				// Reload if there was no error.
-				window.location.reload();
-			}).catch((err) => {
-				console.error('Error while registering service worker:', err);
-			});
-		} else {
-			// Display the message as usual
-			const missingMsg = 'Error\nThe following features required to run Godot projects on the Web are missing:\n';
-			displayFailureNotice(missingMsg + missing.join('\n'));
-		}
-	} else {
-		setStatusMode('progress');
-		engine.startGame({
-			'onProgress': function (current, total) {
-				if (current > 0 && total > 0) {
-					statusProgress.value = current;
-					statusProgress.max = total;
-				} else {
-					statusProgress.removeAttribute('value');
-					statusProgress.removeAttribute('max');
-				}
-			},
-		}).then(() => {
-			setStatusMode('hidden');
-		}, displayFailureNotice);
-	}
-}());
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":36261632,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const missing = Engine.getMissingFeatures({ threads: false });
+if (missing.length) loading.failed("Error\nThe following features required to run Godot projects on the Web are missing:\n" + missing.join("\n"));
+else new Engine(GODOT_CONFIG).startGame({ onProgress: loading.download }).catch(loading.failed);
 		</script>
 	</body>
 </html>
