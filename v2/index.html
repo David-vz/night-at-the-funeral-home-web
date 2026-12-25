@@ -20,7 +20,7 @@ doing that while the engine has the page blocked. -->
 		<script>
 // What tools/web_pack.mjs knows of a finished build: the engine file packed smaller than web servers do it, and a mark for each file, made from what is
 // in it. The marks go behind the names, so a browser never puts an old file it still has together with a new page.
-const BUILD = {"engine":"index.ff9a6dd1.wasm.br","packed":6674631,"size":32012415,"sum":"ff9a6dd128625680e56144c68144397c3ae8118f7b4af23ade85e5adee4446e0","pack":30326272,"marks":{"index.js":"c430d0e8","index.pck":"3aedccbb","index.wasm":"ff9a6dd1","index.unpack.js":"f013c7d6","index.programs.json":"bf6f7e09","web_programs.js":"b1c885ac"}};
+const BUILD = {"engine":"index.ff9a6dd1.wasm.br","packed":6674631,"size":32012415,"sum":"ff9a6dd128625680e56144c68144397c3ae8118f7b4af23ade85e5adee4446e0","pack":32288180,"marks":{"index.js":"c430d0e8","index.pck":"be719925","index.wasm":"ff9a6dd1","index.unpack.js":"f013c7d6","index.programs.json":"15c850bd","web_programs.js":"b1c885ac"}};
 let came; // The share of the download that is in. The engine counts that itself, but not while it comes packed.
 // Both big files are asked for at once, before anything holds the page up. When the engine asks for them, it gets these answers.
 if (window.WebGL2RenderingContext) {
@@ -196,7 +196,7 @@ const loading = window.loading = (() => {
 		<script src="web_programs.js?b1c885ac"></script>
 		<script src="index.js?c430d0e8"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":30326272,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":32288180,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const missing = Engine.getMissingFeatures({ threads: false });
 if (missing.length) loading.failed("Error\nThe following features required to run Godot projects on the Web are missing:\n" + missing.join("\n"));
 else new Engine(GODOT_CONFIG).startGame({ onProgress: loading.download }).catch(loading.failed);
