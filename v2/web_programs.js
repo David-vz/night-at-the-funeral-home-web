@@ -70,7 +70,7 @@
     const shorter = (t) => (!t.includes("#define RENDER_MOTION_VECTORS\n") && GIVEN.every((g) => t.split(g).length === 2)
       ? t.replace(GIVEN[1], "").replace(GIVEN[2], "").replace(GIVEN[0], `#define scene_data_input scene_data_block.data\n${GIVEN[0]}`) : t);
     const make = (one) => (one.made ??= build(shorter(text(one.vertex)), text(one.fragment), one.varyings));
-    const ready = (p) => { if (!real.getProgramParameter(p, finished)) return false; for (const s of real.getAttachedShaders(p) ?? []) real.detachShader(p, s); return true; }; // Its sources aren't needed any more.
+    const ready = (p) => { if (real.getProgramParameter(p, finished) === false) return false; for (const s of real.getAttachedShaders(p) ?? []) real.detachShader(p, s); return true; }; // Its sources aren't needed any more. One that the engine threw away says null, and nobody waits for it.
     // A few at a time, so the page can still draw its line. The engine needs seconds to load, so the numbers are there in time.
     const more = () => { for (const end = performance.now() + 8; performance.now() < end;) if (queue.length) building.push(make(queue.shift())); else if (known < sources.length) learn(); else return; setTimeout(more); };
     more();
@@ -121,13 +121,18 @@
 
     // How many are still being built before the title. 0 in a browser that can't tell.
     state.left = () => { building = finished ? building.filter((p) => !ready(p)) : []; return finished ? queue.length + building.length : 0; };
-    state.rest = (upto = 2) => (finished ? [...ahead, ...later].filter((o) => o.when <= upto).length : 0); // And after it.
+    state.rest = (upto = 2) => { if (most === Infinity) step(); return finished ? [...ahead, ...later].filter((o) => o.when <= upto).length : 0; }; // And after it. A round that waits asks in every frame, and that also starts them: a browser may slow the page's timers to one a second.
     state.built = () => (count.listed ? (finished ? count.listed - state.left() : Math.min(count.taken, count.listed)) / count.listed : 1);
 
     // From the title on, the rest is built: what only play shows, in the order it's needed there. Half of the processors get to do that, and the
     // other half goes on with the game. Any earlier, and the title would come seconds later. When the game has to wait for them after all, they get everything.
     const half = Math.max(1, navigator.hardwareConcurrency >> 1); let most = half; state.hurry = (now) => { most = now ? Infinity : half; };
-    const rest = () => { ahead = ahead.filter((o) => !ready(o.made)); while (later[0]?.made) later.shift(); if (later.length && ahead.length < most) { const o = later.shift(); make(o); ahead.push(o); } if (later.length || ahead.length) setTimeout(rest, 10); };
+    const step = () => {
+      ahead = ahead.filter((o) => !ready(o.made));
+      for (const end = performance.now() + 8; ;) { while (later[0]?.made) later.shift(); if (!later.length || ahead.length >= most) return; const o = later.shift(); make(o); ahead.push(o); if (most < Infinity || performance.now() > end) return; }
+    };
+    const rest = () => { step(); if (later.length || ahead.length) setTimeout(rest, 10); };
     state.done = () => { if (state.warm) return; state.warm = performance.now(); if (finished) rest(); };
+    if (state.warm && finished) rest(); // The list came after the title.
   }
 })();
