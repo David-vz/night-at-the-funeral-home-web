@@ -8,11 +8,11 @@ doing that while the engine has the page blocked. -->
 		<meta charset="utf-8">
 		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
 		<title>Night at the Funeral Home V2</title>
-		<meta name="description" content="You&#x27;re on nights. Something here wants to play hide and seek.">
+		<meta name="description" content="Night shift, ten until six. Bring a sandwich.">
 		<meta property="og:type" content="website">
 		<meta property="og:url" content="https://david-vz.github.io/night-at-the-funeral-home-web/v2/">
 		<meta property="og:title" content="Night at the Funeral Home">
-		<meta property="og:description" content="You&#x27;re on nights. Something here wants to play hide and seek.">
+		<meta property="og:description" content="Night shift, ten until six. Bring a sandwich.">
 		<meta property="og:image" content="https://david-vz.github.io/night-at-the-funeral-home-web/v2/share.jpg">
 		<meta property="og:image:width" content="1200">
 		<meta property="og:image:height" content="630">
@@ -20,7 +20,7 @@ doing that while the engine has the page blocked. -->
 		<script>
 // What tools/web_pack.mjs knows of a finished build: the engine file packed smaller than web servers do it, and a mark for each file, made from what is
 // in it. The marks go behind the names, so a browser never puts an old file it still has together with a new page.
-const BUILD = {"engine":"index.ff9a6dd1.wasm.br","packed":6674631,"size":32012415,"sum":"ff9a6dd128625680e56144c68144397c3ae8118f7b4af23ade85e5adee4446e0","pack":32288996,"marks":{"index.js":"c430d0e8","index.pck":"d8ca538a","index.wasm":"ff9a6dd1","index.unpack.js":"f013c7d6","index.programs.json":"15c850bd","web_programs.js":"b1c885ac"}};
+const BUILD = {"engine":"index.ff9a6dd1.wasm.br","packed":6674631,"size":32012415,"sum":"ff9a6dd128625680e56144c68144397c3ae8118f7b4af23ade85e5adee4446e0","pack":38006504,"marks":{"index.js":"c430d0e8","index.pck":"aa8d5087","index.wasm":"ff9a6dd1","index.unpack.js":"f013c7d6","index.programs.json":"3b23fdfa","web_programs.js":"c1dcaa3f"}};
 let came; // The share of the download that is in. The engine counts that itself, but not while it comes packed.
 // Both big files are asked for at once, before anything holds the page up. When the engine asks for them, it gets these answers.
 if (window.WebGL2RenderingContext) {
@@ -152,7 +152,7 @@ body { background: #000; color: #e9e0cb; overflow: hidden; touch-action: none; }
 			</div>
 			<div id="line"><div id="far"></div></div>
 			<h1></h1>
-			<p>Use headphones. You&#x27;ll hear him before you see him.</p>
+			<p>Use headphones if you can. You have to hear him.</p>
 			<div id="notice" role="alert"></div>
 		</div>
 
@@ -193,10 +193,10 @@ const loading = window.loading = (() => {
 	return me;
 })();
 		</script>
-		<script src="web_programs.js?b1c885ac"></script>
+		<script src="web_programs.js?c1dcaa3f"></script>
 		<script src="index.js?c430d0e8"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":32288996,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":38006504,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const missing = Engine.getMissingFeatures({ threads: false });
 if (missing.length) loading.failed("Error\nThe following features required to run Godot projects on the Web are missing:\n" + missing.join("\n"));
 else new Engine(GODOT_CONFIG).startGame({ onProgress: loading.download }).catch(loading.failed);

@@ -25,7 +25,7 @@
 
   function start(gl, { lines, sources, programs, shared }, number) {
     const real = {}; for (const name of ["createProgram", "createShader", "shaderSource", "compileShader", "getShaderParameter", "getShaderInfoLog", "attachShader", "detachShader", "getAttachedShaders", "deleteShader",
-      "transformFeedbackVaryings", "linkProgram", "getProgramParameter", "useProgram", "deleteProgram"]) real[name] = gl[name].bind(gl);
+      "transformFeedbackVaryings", "linkProgram", "getProgramParameter", "useProgram", "deleteProgram", "getActiveUniform"]) real[name] = gl[name].bind(gl);
     const finished = gl.getExtension("KHR_parallel_shader_compile")?.COMPLETION_STATUS_KHR;
 
     // Each source is pieces of one long list of lines: where a piece begins and how many lines it has. The engine writes two things
@@ -64,7 +64,12 @@
       (waiting.get(k) ?? waiting.set(k, []).get(k)).push(one); (when ? later : queue).push(one);
     }
     count.listed = queue.length; count.later = later.length;
-    const make = (one) => (one.made ??= build(text(one.vertex), text(one.fragment), one.varyings));
+    // The engine hands everything it knows about the picture to vertex_shader() by value, and Windows' compiler writes out every number of it, each
+    // time. As another name for the same block it costs nothing. What's worked out with it is the same.
+    const GIVEN = ["void vertex_shader(", "\t\tSceneData scene_data_input,\n", "\t\t\tscene_data_block.data,\n"];
+    const shorter = (t) => (!t.includes("#define RENDER_MOTION_VECTORS\n") && GIVEN.every((g) => t.split(g).length === 2)
+      ? t.replace(GIVEN[1], "").replace(GIVEN[2], "").replace(GIVEN[0], `#define scene_data_input scene_data_block.data\n${GIVEN[0]}`) : t);
+    const make = (one) => (one.made ??= build(shorter(text(one.vertex)), text(one.fragment), one.varyings));
     const ready = (p) => { if (!real.getProgramParameter(p, finished)) return false; for (const s of real.getAttachedShaders(p) ?? []) real.detachShader(p, s); return true; }; // Its sources aren't needed any more.
     // A few at a time, so the page can still draw its line. The engine needs seconds to load, so the numbers are there in time.
     const more = () => { for (const end = performance.now() + 8; performance.now() < end;) if (queue.length) building.push(make(queue.shift())); else if (known < sources.length) learn(); else return; setTimeout(more); };
@@ -94,7 +99,13 @@
       if (!one) return own(p);
       p.made = make(one); p.keep = fragment.scene; count.taken++;
     };
+    // Of each new program the engine's glue asks for every name in it, one by one. That's up to 2,400, and nearly all of them are in blocks, where
+    // nobody looks for them by name. So it's told only of the others, and of a shared program that is worked out once.
+    const names = (p) => { const q = p.made ?? p; if (q.names) return q.names; const n = real.getProgramParameter(q, gl.ACTIVE_UNIFORMS), every = [...Array(n).keys()];
+      return (q.names = n ? every.filter(((block) => (i) => block[i] < 0)(gl.getActiveUniforms(q, every, gl.UNIFORM_BLOCK_INDEX))).map((i) => real.getActiveUniform(q, i)) : []); };
+    gl.getActiveUniform = (p, i) => names(p)[i] ?? null;
     gl.getProgramParameter = (p, what) => {
+      if (what === gl.ACTIVE_UNIFORMS) return names(p).length;
       const r = real.getProgramParameter(p.made ?? p, what);
       if (what !== gl.LINK_STATUS || !p.made) return r;
       if (r) { for (const s of p.parts) s.source = ""; return r; } // Nobody needs its text any more.
@@ -103,7 +114,7 @@
     let using; gl.useProgram = (p) => { const q = p?.made ?? p; if (q !== using) real.useProgram(using = q); if (watching !== !!p?.left) watch(!watching); };
     // A shared one stays: the next material of its kind gets it back at once.
     gl.deleteProgram = (p) => { if (p?.made && !p.keep) real.deleteProgram(p.made); real.deleteProgram(p); };
-    for (const name of ["getProgramInfoLog", "getUniformLocation", "getUniformBlockIndex", "uniformBlockBinding", "getActiveUniform", "getActiveUniforms", "getActiveUniformBlockName",
+    for (const name of ["getProgramInfoLog", "getUniformLocation", "getUniformBlockIndex", "uniformBlockBinding", "getActiveUniforms", "getActiveUniformBlockName",
       "getActiveUniformBlockParameter", "getUniformIndices", "getUniform", "getActiveAttrib", "getAttribLocation", "getFragDataLocation", "getTransformFeedbackVarying", "validateProgram"]) {
       const f = gl[name]; gl[name] = (p, ...rest) => f.call(gl, p?.made ?? p, ...rest);
     }
