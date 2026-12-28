@@ -121,15 +121,18 @@
 
     // How many are still being built before the title. 0 in a browser that can't tell.
     state.left = () => { building = finished ? building.filter((p) => !ready(p)) : []; return finished ? queue.length + building.length : 0; };
-    state.rest = (upto = 2) => { if (most === Infinity) step(); return finished ? [...ahead, ...later].filter((o) => o.when <= upto).length : 0; }; // And after it. A round that waits asks in every frame, and that also starts them: a browser may slow the page's timers to one a second.
+    state.rest = (upto = 2) => { if (rushing) step(); return finished ? [...ahead, ...later].filter((o) => o.when <= upto).length : 0; }; // And after it. A round that waits asks in every frame, and that also starts them: a browser may slow the page's timers to one a second.
     state.built = () => (count.listed ? (finished ? count.listed - state.left() : Math.min(count.taken, count.listed)) / count.listed : 1);
 
     // From the title on, the rest is built: what only play shows, in the order it's needed there. Half of the processors get to do that, and the
-    // other half goes on with the game. Any earlier, and the title would come seconds later. When the game has to wait for them after all, they get everything.
-    const half = Math.max(1, navigator.hardwareConcurrency >> 1); let most = half; state.hurry = (now) => { most = now ? Infinity : half; };
+    // other half goes on with the game. Any earlier, and the title would come seconds later. While the loading page is up, allow one pending program per logical processor.
+    // Sending the whole queue at once can block the next synchronous WebGL query for over a second.
+    const full = Math.max(1, navigator.hardwareConcurrency || 1), half = Math.max(1, full >> 1);
+    let rushing = false;
+    state.hurry = (now) => { rushing = now; };
     const step = () => {
       ahead = ahead.filter((o) => !ready(o.made));
-      for (const end = performance.now() + 8; ;) { while (later[0]?.made) later.shift(); if (!later.length || ahead.length >= most) return; const o = later.shift(); make(o); ahead.push(o); if (most < Infinity || performance.now() > end) return; }
+      for (const end = performance.now() + 8; ;) { while (later[0]?.made) later.shift(); if (!later.length || ahead.length >= (rushing ? full : half)) return; const o = later.shift(); make(o); ahead.push(o); if (!rushing || performance.now() > end) return; }
     };
     const rest = () => { step(); if (later.length || ahead.length) setTimeout(rest, 10); };
     state.done = () => { if (state.warm) return; state.warm = performance.now(); if (finished) rest(); };
